@@ -1,3 +1,5 @@
+
+  
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,71 +8,172 @@
 <title>Speaker Cleaner ABD</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#10172d,#172e55);color:white;text-align:center;min-height:100vh;padding:25px 15px}
-h1{font-size:30px;margin-top:35px}
-p{color:#c8d5ec;line-height:1.6}
-.card{max-width:420px;margin:35px auto;background:#ffffff12;border:1px solid #ffffff30;border-radius:24px;padding:28px 20px;box-shadow:0 15px 40px #0005}
+body{
+ margin:0;padding:25px 15px;
+ font-family:Arial,sans-serif;
+ background:linear-gradient(135deg,#10172d,#172e55);
+ color:white;text-align:center;
+ min-height:100vh;
+}
+h1{font-size:28px}
+p{color:#cbd5e1;line-height:1.7}
+.card{
+ max-width:450px;margin:35px auto;
+ padding:30px 20px;
+ background:#ffffff12;
+ border:1px solid #ffffff30;
+ border-radius:25px;
+}
 .icon{font-size:75px;margin:15px}
-button{width:100%;padding:16px;margin:9px 0;border:0;border-radius:14px;font-size:17px;font-weight:bold;cursor:pointer}
-.start{background:#20d6a0;color:#08251d}
+.timer{font-size:48px;font-weight:bold;margin:25px}
+button{
+ width:100%;padding:18px;margin:9px 0;
+ border:0;border-radius:15px;
+ font-size:18px;font-weight:bold;
+}
+.start{background:#20d6a0;color:#071b29}
 .stop{background:#ff647c;color:white}
-#status{font-size:16px;color:#65f5c5;margin-top:18px}
-#timer{font-size:32px;font-weight:bold;margin:15px}
-footer{font-size:13px;color:#aebbd1;margin-top:35px}
+input{width:100%;margin:15px 0;accent-color:#20d6a0}
+.status{color:#55f5c5;margin-top:20px}
+footer{color:#aebbd1;line-height:1.6;margin-top:35px}
 </style>
 </head>
 <body>
+
 <h1>🔊 Speaker Cleaner ABD</h1>
 <p>Clean your phone speaker with sound waves</p>
+
 <div class="card">
-<div class="icon">🔊</div>
+<div class="icon">📢</div>
 <h2>Speaker Cleaning</h2>
-<p>Play a special sound to help dislodge water from your speaker.</p>
-<div id="timer">30:00</div>
+<p>A smooth changing frequency sound to help dislodge water from your speaker.</p>
+
+<div class="timer" id="timer">00:30</div>
+
+<label>Sound Volume</label>
+<input type="range" id="volume" min="1" max="15" value="8">
+
 <button class="start" onclick="startClean()">▶ START CLEANING</button>
 <button class="stop" onclick="stopClean()">■ STOP</button>
-<div id="status">Ready to clean your speaker</div>
+
+<div class="status" id="status">Ready to clean your speaker</div>
 </div>
-<footer>Speaker Cleaner ABD © 2026<br>Use at a moderate volume. Results may vary.</footer>
+
+<footer>
+Speaker Cleaner ABD © 2026<br>
+Use at a moderate volume. Results may vary.
+</footer>
+
 <script>
-let ctx=null,osc=null,gain=null,interval=null,count=30;
+let ctx=null;
+let osc=null;
+let gain=null;
+let sweep=null;
+let timer=null;
+let seconds=30;
+let running=false;
+
 function startClean(){
-stopClean();
-try{
-ctx=new (window.AudioContext||window.webkitAudioContext)();
-ctx.resume();
-osc=ctx.createOscillator();
-gain=ctx.createGain();
-osc.type='sine';
-osc.frequency.setValueAtTime(165,ctx.currentTime);
-osc.frequency.linearRampToValueAtTime(480,ctx.currentTime+2);
-osc.frequency.linearRampToValueAtTime(165,ctx.currentTime+4);
-osc.connect(gain);
-gain.connect(ctx.destination);
-gain.gain.setValueAtTime(0.12,ctx.currentTime);
-osc.start();
-count=30;
-document.getElementById('status').textContent='Cleaning sound is playing...';
-updateTimer();
-interval=setInterval(()=>{
-count--;
-updateTimer();
-if(count<=0){stopClean();document.getElementById('status').textContent='Cleaning session completed!';}
-},1000);
-}catch(e){document.getElementById('status').textContent='Audio is not supported in this browser.';}
+ if(running)return;
+
+ try{
+  const AudioContext=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContext){
+   document.getElementById("status").textContent="Audio not supported";
+   return;
+  }
+
+  ctx=new AudioContext();
+
+  ctx.resume().then(()=>{
+   if(!ctx || ctx.state!=="running")return;
+
+   osc=ctx.createOscillator();
+   gain=ctx.createGain();
+
+   osc.type="sine";
+   osc.frequency.setValueAtTime(165,ctx.currentTime);
+
+   gain.gain.setValueAtTime(0,ctx.currentTime);
+   gain.gain.linearRampToValueAtTime(
+    Number(document.getElementById("volume").value)/100,
+    ctx.currentTime+0.5
+   );
+
+   osc.connect(gain);
+   gain.connect(ctx.destination);
+   osc.start();
+
+   running=true;
+   seconds=30;
+
+   let high=true;
+   sweep=setInterval(()=>{
+    if(!running)return;
+    const now=ctx.currentTime;
+    osc.frequency.cancelScheduledValues(now);
+    osc.frequency.setValueAtTime(osc.frequency.value,now);
+    osc.frequency.linearRampToValueAtTime(
+     high?300:165,now+1.8
+    );
+    high=!high;
+   },1800);
+
+   document.getElementById("status").textContent="Cleaning sound is playing...";
+   updateTimer();
+
+   timer=setInterval(()=>{
+    seconds--;
+    updateTimer();
+    if(seconds<=0){
+     stopClean();
+     document.getElementById("status").textContent="Cleaning session completed!";
+    }
+   },1000);
+  });
+ }catch(e){
+  document.getElementById("status").textContent="Audio could not start";
+ }
 }
+
 function updateTimer(){
-document.getElementById('timer').textContent='00:'+String(count).padStart(2,'0');
+ document.getElementById("timer").textContent=
+ "00:"+String(seconds).padStart(2,"0");
 }
+
 function stopClean(){
-if(interval){clearInterval(interval);interval=null;}
-if(osc){try{osc.stop();}catch(e){}osc=null;}
-if(ctx){ctx.close();ctx=null;}
-document.getElementById('timer').textContent='00:30';
-if(document.getElementById('status').textContent!=='Cleaning session completed!'){
-document.getElementById('status').textContent='Cleaning stopped';
+ running=false;
+ clearInterval(timer);
+ clearInterval(sweep);
+ timer=null;
+ sweep=null;
+
+ if(osc){
+  try{osc.stop();osc.disconnect();}catch(e){}
+  osc=null;
+ }
+ if(gain){
+  try{gain.disconnect();}catch(e){}
+  gain=null;
+ }
+ if(ctx){
+  ctx.close().catch(()=>{});
+  ctx=null;
+ }
+
+ document.getElementById("timer").textContent="00:30";
+
+ if(document.getElementById("status").textContent!=="Cleaning session completed!"){
+  document.getElementById("status").textContent="Cleaning stopped";
+ }
 }
-}
+
+document.getElementById("volume").addEventListener("input",function(){
+ if(gain && ctx && running){
+  gain.gain.setTargetAtTime(Number(this.value)/100,ctx.currentTime,0.1);
+ }
+});
 </script>
 </body>
-  </html>
+</html>
+
